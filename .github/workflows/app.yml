@@ -25,10 +25,17 @@ jobs:
         env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
       - name: Montar e assinar para Windows
         if: runner.os == 'Windows'
-        run: npm run win
-        env:
-          CSC_LINK: ${{ secrets.CERTIFICADO }}
-          CSC_KEY_PASSWORD: ${{ secrets.CERTIFICADO_SENHA }}
+        shell: pwsh
+        run: |
+          $c = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Loop Web, L=Caxias do Sul, C=BR' -KeyExportPolicy Exportable -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddYears(5)
+          $senha = [guid]::NewGuid().ToString('N')
+          $pfx = "$env:RUNNER_TEMP\loopweb.pfx"
+          Export-PfxCertificate -Cert $c -FilePath $pfx -Password (ConvertTo-SecureString $senha -AsPlainText -Force) | Out-Null
+          $env:CSC_LINK = $pfx; $env:CSC_KEY_PASSWORD = $senha
+          npm run win
+          $r = $LASTEXITCODE
+          Remove-Item $pfx
+          exit $r
       - name: Conferir assinatura e abrir no Mac
         if: runner.os == 'macOS'
         run: |
