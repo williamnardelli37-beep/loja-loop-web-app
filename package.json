@@ -1,7 +1,7 @@
 {
   "name": "loja-loop-web",
   "productName": "Loja Loop Web",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "App do vendedor da Loja Loop Web",
   "author": "Loop Web",
   "private": true,

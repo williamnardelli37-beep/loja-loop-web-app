@@ -19,8 +19,16 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install --no-audit --no-fund
-      - run: npm run ${{ matrix.comando }}
+      - name: Montar para Mac
+        if: runner.os == 'macOS'
+        run: npm run mac
         env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - name: Montar e assinar para Windows
+        if: runner.os == 'Windows'
+        run: npm run win
+        env:
+          CSC_LINK: ${{ secrets.CERTIFICADO }}
+          CSC_KEY_PASSWORD: ${{ secrets.CERTIFICADO_SENHA }}
       - name: Conferir assinatura e abrir no Mac
         if: runner.os == 'macOS'
         run: |
@@ -31,20 +39,17 @@ jobs:
           codesign -dv "/tmp/arm64/Loja Loop Web.app" 2>&1 | grep -i signature
           cp -R "/tmp/arm64/Loja Loop Web.app" /tmp/
           "/tmp/Loja Loop Web.app/Contents/MacOS/Loja Loop Web" --teste="$PWD/dist/teste-mac.png"
-      - name: Assinar com certificado próprio da Loop Web no Windows
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $c = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Loop Web, L=Caxias do Sul, C=BR' -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddYears(3)
-          $s = Set-AuthenticodeSignature -FilePath dist\Loja-Loop-Web-Windows.exe -Certificate $c -HashAlgorithm SHA256 -TimestampServer http://timestamp.digicert.com
-          "$($s.Status) - $($s.SignerCertificate.Subject)"
-          if (-not $s.SignerCertificate) { exit 1 }
       - name: Instalar e abrir no Windows
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           Start-Process -Wait -FilePath dist\Loja-Loop-Web-Windows.exe -ArgumentList '/S'
           $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Loja Loop Web.exe' | Select-Object -First 1
+          foreach ($f in 'dist\Loja-Loop-Web-Windows.exe', $exe.FullName) {
+            $s = Get-AuthenticodeSignature $f
+            "ASSINATURA $(Split-Path $f -Leaf): $($s.SignerCertificate.Subject), carimbo de data: $([bool]$s.TimeStamperCertificate), $($s.Status)"
+            if ($s.SignerCertificate.Subject -notlike '*CN=Loop Web*' -or $s.Status -eq 'HashMismatch') { exit 1 }
+          }
           $p = Start-Process -PassThru -Wait -FilePath $exe.FullName -ArgumentList "--teste=$PWD\dist\teste-windows.png"
           exit $p.ExitCode
       - name: Publicar os instaladores
