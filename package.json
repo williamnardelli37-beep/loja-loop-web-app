@@ -1,8 +1,8 @@
 {
   "name": "loja-loop-web",
   "productName": "Loja Loop Web",
-  "version": "1.1.1",
-  "description": "App do vendedor da Loja Loop Web",
+  "version": "2.0.0",
+  "description": "Comprar e vender na Loja Loop Web",
   "author": "Loop Web",
   "private": true,
   "main": "main.js",
@@ -60,6 +60,14 @@
       "artifactName": "Loja-Loop-Web-Windows.${ext}",
       "shortcutName": "Loja Loop Web",
       "language": "1046"
-    }
+    },
+    "protocols": [
+      {
+        "name": "Loja Loop Web",
+        "schemes": [
+          "lojaloopweb"
+        ]
+      }
+    ]
   }
 }
