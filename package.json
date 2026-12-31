@@ -1,0 +1,65 @@
+{
+  "name": "loja-loop-web",
+  "productName": "Loja Loop Web",
+  "version": "1.1.0",
+  "description": "App do vendedor da Loja Loop Web",
+  "author": "Loop Web",
+  "private": true,
+  "main": "main.js",
+  "loja": "https://loja-loop-web.vercel.app",
+  "scripts": {
+    "start": "electron .",
+    "mac": "electron-builder --mac dmg --arm64 --x64 --publish never",
+    "win": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "br.com.loopweb.loja",
+    "files": [
+      "main.js",
+      "sem-internet.html",
+      "package.json"
+    ],
+    "electronLanguages": [
+      "pt-BR",
+      "pt_BR",
+      "en",
+      "en-US"
+    ],
+    "mac": {
+      "category": "public.app-category.shopping",
+      "identity": "-",
+      "icon": "icon.png",
+      "hardenedRuntime": false,
+      "artifactName": "Loja-Loop-Web-Mac-${arch}.${ext}"
+    },
+    "dmg": {
+      "title": "Loja Loop Web",
+      "contents": [
+        {
+          "x": 150,
+          "y": 200
+        },
+        {
+          "x": 390,
+          "y": 200,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    },
+    "win": {
+      "icon": "icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Loja-Loop-Web-Windows.${ext}",
+      "shortcutName": "Loja Loop Web",
+      "language": "1046"
+    }
+  }
+}

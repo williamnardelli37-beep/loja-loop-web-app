@@ -1,0 +1,57 @@
+name: Montar e publicar o app
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  montar:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { so: macos-latest, comando: mac }
+          - { so: windows-latest, comando: win }
+    runs-on: ${{ matrix.so }}
+    timeout-minutes: 25
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npm run ${{ matrix.comando }}
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - name: Conferir assinatura e abrir no Mac
+        if: runner.os == 'macOS'
+        run: |
+          for a in arm64 x64; do
+            hdiutil attach -nobrowse -mountpoint /tmp/$a dist/Loja-Loop-Web-Mac-$a.dmg
+            codesign --verify --deep --strict "/tmp/$a/Loja Loop Web.app"
+          done
+          codesign -dv "/tmp/arm64/Loja Loop Web.app" 2>&1 | grep -i signature
+          cp -R "/tmp/arm64/Loja Loop Web.app" /tmp/
+          "/tmp/Loja Loop Web.app/Contents/MacOS/Loja Loop Web" --teste="$PWD/dist/teste-mac.png"
+      - name: Assinar com certificado próprio da Loop Web no Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $c = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Loop Web, L=Caxias do Sul, C=BR' -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddYears(3)
+          $s = Set-AuthenticodeSignature -FilePath dist\Loja-Loop-Web-Windows.exe -Certificate $c -HashAlgorithm SHA256 -TimestampServer http://timestamp.digicert.com
+          "$($s.Status) - $($s.SignerCertificate.Subject)"
+          if (-not $s.SignerCertificate) { exit 1 }
+      - name: Instalar e abrir no Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process -Wait -FilePath dist\Loja-Loop-Web-Windows.exe -ArgumentList '/S'
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Loja Loop Web.exe' | Select-Object -First 1
+          $p = Start-Process -PassThru -Wait -FilePath $exe.FullName -ArgumentList "--teste=$PWD\dist\teste-windows.png"
+          exit $p.ExitCode
+      - name: Publicar os instaladores
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          V=v$(node -p "require('./package.json').version")
+          gh release view $V >/dev/null 2>&1 || gh release create $V --title "Loja Loop Web $V" --notes "App do vendedor para Mac e Windows. Passo a passo: https://loja-loop-web.vercel.app/vender" || true
+          gh release upload $V --clobber $(ls dist/*.dmg dist/Loja-Loop-Web-Windows.exe 2>/dev/null)
+      - uses: actions/upload-artifact@v4
+        with: { name: 'tela-${{ matrix.comando }}', path: dist/teste-*.png }
